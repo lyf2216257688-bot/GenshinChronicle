@@ -282,13 +282,17 @@ def _priority_admission(groups, fragments, by_chunk, selected, preserved, priori
 
 
 def assemble(groups, receipts, *, selection_ids=None, source_failures=(), context, budget,
-             admission=None, priority_ids=(), exposed_ids=(), compact_content=False, preserve_ids=()):
+             admission=None, priority_ids=(), exposed_ids=(), compact_content=False, preserve_ids=(),
+             working_scope=None):
     """Preserve group/rank order, verify selections, and account for every input."""
     require(set(budget) == {"context_tokens", "output_tokens", "thinking_tokens"}
             and all(type(v) is int and v >= 0 for v in budget.values()) and budget["context_tokens"] > 0,
             "Explicit finite whole-message budget required")
     require(set(context) == {"system", "question", "conversation", "tools", "protocol_history"},
             "Complete non-evidence message context required")
+    if working_scope is not None:
+        require(len(working_scope["ranked_group_refs"]) == len(groups) == len(working_scope["query_ids"]),
+                "Working group binding changed")
     fragments, by_chunk = {}, {}
     for receipt in receipts:
         require(receipt["version"] == READ_VERSION and receipt["source_validation"] == "PASS"
@@ -318,8 +322,12 @@ def assemble(groups, receipts, *, selection_ids=None, source_failures=(), contex
     for group_index, ranked in enumerate(groups):
         require(ranked["version"] in {"gc-clean-ranked-candidates-1", "gc-clean-ranked-candidates-2"}
                 and ranked["status"] in {"complete", "empty"}, "Incomplete ranked group")
+        last_rank = 0
         for rank, candidate in enumerate(ranked["candidates"], 1):
-            require(candidate["reranking"]["final_rank"] == rank, "Ranked group ordering changed")
+            final_rank = candidate["reranking"]["final_rank"]
+            require((type(final_rank) is int and final_rank > last_rank) if working_scope is not None
+                    else final_rank == rank, "Ranked group ordering changed")
+            last_rank = final_rank
             cid = candidate["chunk_id"]
             record = {"group": group_index, "chunk_id": cid, "rank": candidate["reranking"]["final_rank"], "fragments": []}
             earlier = next((c for c in included if covered_by(candidate["chunk"], c["chunk"])), None)
@@ -373,7 +381,9 @@ def assemble(groups, receipts, *, selection_ids=None, source_failures=(), contex
             audit.append(record)
     require(selected <= {fid for row in audit for fid in by_chunk.get(row["chunk_id"], [])}, "Selection outside candidate groups")
     result = {"version": PACKET_VERSION, "status": "complete" if visible else "empty",
-              "input_group_digests": [digest(g) for g in groups], "read_receipt_ids": [r["receipt_id"] for r in receipts],
+              "input_group_digests": ([digest(g) for g in groups] if working_scope is None
+                                      else working_scope["ranked_group_refs"]),
+              "read_receipt_ids": [r["receipt_id"] for r in receipts],
               "selection_ids": sorted(selected), "policy": {"budget": budget, "estimator": "utf8_bytes_conservative_not_vendor_tokens",
               "structure_boundary": "whole_chunk_or_natural_container", "cross_group_order": "supplied_research_order"},
               "context_digest": digest(context), "evidence": visible, "dispositions": audit,
@@ -385,6 +395,8 @@ def assemble(groups, receipts, *, selection_ids=None, source_failures=(), contex
         result["policy"]["content_projection"] = "shared_identical_context_and_chunk_fields_v1"
     if preserved:
         result["policy"]["preserved_initial_fragment_ids"] = sorted(preserved)
+    if working_scope is not None:
+        result["policy"]["working_scope"] = working_scope
     result["packet_id"] = digest(result)
     result["citations"] = {e["citation_id"]: {"packet_id": result["packet_id"], "fragment_id": e["fragment_id"],
                                                "receipt_id": e["receipt_id"]} for e in visible}

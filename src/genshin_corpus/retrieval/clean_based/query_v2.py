@@ -36,16 +36,21 @@ class ResearchQuery:
     parent_evidence_refs: tuple[str, ...] = ()
     trigger_gap: str = ""
     combination: str = "S0"
-    version: str = field(default="gc-research-query-2", init=False)
+    version: str = field(default="gc-research-query-2", kw_only=True)
 
     def __post_init__(self):
+        require(self.version in {"gc-research-query-2", "gc-research-query-3"}, "Unsupported query version")
         for key in ("session_id", "turn_id", "query_id", "original_question", "subquestion", "search_text", "rerank_text"):
             require(isinstance(getattr(self, key), str) and bool(getattr(self, key).strip()), "Missing " + key)
         require(self.combination in WEIGHTS, "Only explicit S0/S2 is supported")
         require(type(self.round) is int and self.round >= 0, "Invalid research round")
         require(len(set(self.parent_query_ids)) == len(self.parent_query_ids) and self.query_id not in self.parent_query_ids,
                 "Invalid query ancestry")
-        if self.kind == "original":
+        if self.version == "gc-research-query-3":
+            require(self.query_id == "original" and self.kind in {"rewrite", "subquestion"}
+                    and self.round == 0 and not self.parent_query_ids and not self.parent_evidence_refs
+                    and bool(self.trigger_gap.strip()), "Invalid adapted first query")
+        elif self.kind == "original":
             require(self.round == 0 and not self.parent_query_ids and not self.parent_evidence_refs
                     and self.subquestion == self.search_text == self.rerank_text == self.original_question,
                     "Original query must retain the complete original question")
@@ -70,8 +75,8 @@ class ResearchQuery:
 
     @classmethod
     def parse(cls, value):
-        require(value.get("version") == "gc-research-query-2", "Unsupported query version")
-        return cls(**{**{k: v for k, v in value.items() if k != "version"},
+        require(value.get("version") in {"gc-research-query-2", "gc-research-query-3"}, "Unsupported query version")
+        return cls(**{**value,
                       "parent_query_ids": tuple(value["parent_query_ids"]),
                       "parent_evidence_refs": tuple(value["parent_evidence_refs"])})
 

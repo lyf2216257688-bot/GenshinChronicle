@@ -4,6 +4,8 @@
 
 ## 当前工作与下一步
 
+实时 MCP 已实现逐研究配额与追加、同一研究续做、自主改写首查、以已交付原文触发补查和研究内稳定引文。对 `20261124` 的两种已核验旧绑定保留原地址续做。隔离 DSH、Codex 工具桥接、大盗雷德米勒真实语料端到端场景及 100 次检索、600 份收条的夹具验收通过。真实模型的自主工具选择留在问答验收，候选发布演练沿本版问答与性能验收顺序安排。[实时合同](phases/mcp-live-v1.md) · [专项工程验收](research/mcp-live-study-acceptance-20261128.md)
+
 GC 正式采用 `p01eb_full_20261124` 的版本化全建臂。个人聊天、Clean 工作台和实时 MCP 共享活动 Release，默认 S0、`f1_max`、`bge_structural` 和 `gc-g5-official-4`。显式 S2 由同一 Release 提供。Codex 与 DSH 使用新版实时入口。旧版派生语料、重复增量臂及旧 MCP 绑定已退役，已有回答、原文收条、Packet、账本和 Raw 按原身份留存。[活动发布目录](../config/mcp-live-v1.json) · [专项验收与清理](research/storage-adoption-20261126.md) · [实时合同](phases/mcp-live-v1.md)
 
 新版 Raw 覆盖 96 个栏目、17,329 条详情。相对上版新增 898、修改 4,390、移除 6、未变化 12,041、未决 0。全建臂复用整版 Quick 已验收的物理载荷。当前和有效 Raw 可以指向不同观测，历史 Raw 全部保留。下一次语料更新以当前 Release 为增量基线，旧派生物仅在被新 Release 传递引用时继续保留。当前没有获准的付费模型派发或正式 Raw 采集。[新版差分](research/incremental-raw-and-indexes-20261125.md) · [增量合同](phases/versioned-corpus-incremental.md)

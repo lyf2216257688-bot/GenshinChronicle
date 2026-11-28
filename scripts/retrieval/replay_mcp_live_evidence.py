@@ -5,8 +5,9 @@ from contextlib import closing
 from pathlib import Path
 import sqlite3
 
-from genshin_corpus.evidence_io import inside, read, require, sha, write
+from genshin_corpus.evidence_io import digest, inside, read, require, sha, write
 from genshin_corpus.generation.clean_evidence import validate_citations
+from genshin_corpus.mcp_live.store import History
 from genshin_corpus.mcp_live.study import assemble_live
 from genshin_corpus.mcp_offline.study import load
 from genshin_corpus.rag.clean_research_answer import bind_answer
@@ -17,9 +18,21 @@ def archived_study(root, audit, study):
     with closing(sqlite3.connect((audit / "studies.sqlite").as_uri() + "?mode=ro", uri=True)) as db:
         binding, state = db.execute("SELECT binding,state FROM studies WHERE id=?", (study,)).fetchone()
         state = load(db, state)
-        groups = [load(db, item["ref"]) for item in state["groups"].values()]
-        packets = {ref: load(db, key) for ref, key in state["packets"].items()}
-        receipts = {rid: load(db, key) for rid, key in state["reads"].items()}
+        if state.get("version") == 2:
+            history = History(db, study, binding)
+            group_rows = history.list("queries", values=True)
+            packets = {ref: load(db, item["ref"]) for ref, item in history.list("packets", values=True).items()}
+            receipts = {rid: load(db, key) for rid, key in history.reads()}
+        else:
+            group_rows = state["groups"]
+            packets = {ref: load(db, key) for ref, key in state["packets"].items()}
+            receipts = {rid: load(db, key) for rid, key in state["reads"].items()}
+        groups = [load(db, item["ref"]) for item in group_rows.values()]
+        execution = {}
+        for ref, in db.execute("SELECT result FROM operations WHERE study=?", (study,)):
+            result = load(db, ref)
+            if "query" in result:
+                execution[result["query"]["query_id"]] = result.get("execution_binding", binding)
     require(state["release"] == "20261124" and all(r["source_validation"] == "PASS" for r in receipts.values()),
             "Expected verified 20261124 receipts")
     scope = {item["query"]["query_id"]: item for item in groups}
@@ -27,9 +40,12 @@ def archived_study(root, audit, study):
         run = read(path)
         query = run["query"]
         if query["session_id"] == study:
-            group = scope.pop(query["query_id"])
-            require(run["binding"] == binding and read(path.with_name("ranked.json")) == group,
-                    "Archived ranking and study differ")
+            key = query["query_id"]
+            group = scope.get(key)
+            if group is not None and run["ranked_digest"] == digest(group):
+                require(run["binding"] == execution.get(key, binding) and read(path.with_name("ranked.json")) == group,
+                        "Archived ranking and study differ")
+                scope.pop(key)
     require(not scope, "Missing ranked query audit")
     for packet in packets.values():
         validate_citations(packet, packet["citations"])
@@ -54,7 +70,7 @@ def run(root, repo):
         first = next(iter(packets.values()))
         matches = {quote: anchors(first, receipts, source, quote) for quote in quotes}
         require(all(matches.values()), f"Lost a first Packet anchor for {case}")
-        cases[case] = {"question": state["question"], "query_ids": list(state["groups"]),
+        cases[case] = {"question": state["question"], "query_ids": [item["query"]["query_id"] for item in groups],
                        "first_packet_id": first["packet_id"], "first_packet_quotes": matches}
         if case == "H01":
             final = packets[state["current"]]
@@ -78,7 +94,7 @@ def run(root, repo):
     require(len(selection) == 1, "Expected one verified voice Chunk")
     keep = [first["citations"][cid]["fragment_id"] for cid in old_ids]
     context = {"system": "依据已核验原文作答，保留来源范围、说话归属、条件和未知状态。",
-               "question": state["question"], "conversation": {"query_ids": list(state["groups"])},
+               "question": state["question"], "conversation": {"query_ids": [g["query"]["query_id"] for g in groups]},
                "tools": [], "protocol_history": []}
     final = assemble_live(groups, list(receipts.values()), context, selection, preserve=keep)
     validate_citations(final, final["citations"])

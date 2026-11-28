@@ -4,22 +4,31 @@
 
 ## 版本与工具
 
-服务默认选择发布目录的活动语料，也可用 `--release` 显式指定已登记版本。新研究固定 Release、选择器、输入和实现身份，使用 S0、`f1_max` 和 `bge_structural`。以同一审计根、实现及 Release 重启可以继续研究。已归档的绑定拒绝继续查询，已保存的 Packet、原文和请求结果按原身份查阅。[发布目录](../../config/mcp-live-v1.json)
+服务默认选择发布目录的活动语料，也可用 `--release` 显式指定已登记版本。新研究固定 Release、选择器、输入和实现身份，使用 S0、`f1_max` 和 `bge_structural`。以原审计根重启可继续同一实现及通过兼容验证的研究。兼容旧研究保留原绑定地址，新操作记录实际执行版本。已归档的绑定提供原 Packet、收条及已提交操作的只读回查。[发布目录](../../config/mcp-live-v1.json)
 
 | 操作 | 用法 |
 | --- | --- |
-| 检查版本 | `get_scope` 返回语料键、新研究使用的版本与研究上限。 |
-| 首查 | `open_study` 接受新 `study`、新 `request_id` 和原问题 `question`。保留完整原问题，以六个已排序候选的 Chunk 尝试组首包。空结果保留空证据。 |
+| 检查版本 | `get_scope` 返回语料键、新研究使用的版本与默认配额。 |
+| 首查 | `open_study` 接受新 `study`、新 `request_id` 和研究原题 `question`。可选 `initial_query` 包含检索词 `search_text`、子问题 `subquestion` 中至少一项及 `reason`，可另给 `rerank_text`。缺省检索词用子问题，缺省重排文本优先用子问题，其次用原题。省略 `initial_query` 时直接搜原题。 |
+| 额度 | `open_study` 可同时传入 `budget` 及用户授权短句 `authorization`。继续原研究时用 `grant_study_budget`，同样提供授权短句和请求 ID。省略 `add` 即追加一轮默认额度。 |
 | 浏览 | `browse_candidates` 指定 `study` 和查询 ID。首轮 ID 为 `original`。续页用 `next_offset`。行内预览、条件提示和标题用于定位。`match_text` 可在该查询已排序候选的标题和检索正文中筛选字面短语，保留原名次，同时返回筛选前后的数量。 |
-| 阅读 | `read_source` 指定已发放的候选 `handle`、`request_id` 与 `chunk`、`parent`、`natural_parent` 或 `graph`。用 `get_read` 和 `read_ref` 继续取回完整正文。 |
-| 补查 | `follow_query` 指定已执行的 `parent_query`、具体缺口 `gap` 和自由查询 `search_text`。可提供父查询的 `evidence_handles`、子问题、重排文本与补查类型。补查查询 ID 使用该操作的 `request_id`。各轮保留完整顺序。首查和补查响应登记本次已排序候选数，未检得的结论限定于本次检索。 |
+| 阅读 | `read_source` 指定已发放的候选 `handle`、`request_id` 与 `chunk`、`parent`、`natural_parent` 或 `graph`。用 `get_read` 和 `read_ref` 继续取回完整正文。候选出现在多轮时，可在这两个工具中用 `query` 指明取读入口。 |
+| 补查 | `follow_query` 指定已执行的 `parent_query`、具体缺口 `gap` 和实际查询 `search_text`。证据驱动的补查传入 `trigger_read_refs`，每项包含阅读地址 `read_ref`、该次交付的 `delivery_ref` 和原文短句 `quote`。也可提供父查询的 `evidence_handles`、子问题、重排文本与补查类型。补查查询 ID 使用该操作的 `request_id`。各轮保留完整顺序，未检得的结论限定于本次检索。 |
 | 重新组包 | `assemble_packet` 可给出已读 `fragment_ids` 并查看这些片段的实际准入处置。显式选段时可用 `preserve` 指定同一研究的 `packet_ref` 和需要保留的 `citation_ids`，响应列出这些引文在新包中的编号。无法保住所指定片段时拒绝提交。默认组包先保留原规则准入的片段，再用结构化压缩释放的空间纳入更多已核读的 Chunk。候选顺序由 Reranking 确定。过长范围整段记为预算排除。 |
-| 核对引文 | `get_packet` 用 `packet_ref` 可打开该研究已交付的当前或历史包，也可指定单个 `citation`。`check_answer` 用当前包与答案内 `[E01]` 等标记做绑定检查，返回实际阅读收条和来源身份。 |
-| 恢复 | `get_study` 返回问题、查询、读回和包地址。`request_status` 使用原操作 ID 取回已提交的原结果。未提交的失败可在同一版本用原参数重试。全量正文、排序、收条及失败记录写入独立审计根。 |
+| 核对引文 | `get_packet` 按 `packet_ref` 回读当前或历史包，可指定单个 `S000001` 或旧 `E01` 引文。仅给稳定编号时返回首次入包的证据。`check_answer` 默认核验当前包，`historical=true` 核验指定历史包。 |
+| 恢复 | `get_study` 返回问题、当前包、余额及续写状态。用 `summary_only` 取摘要，或用 `history` 和 `offset` 分页看查询、读回、包地址及追加记录。`request_status` 取回原操作的提交结果。断线后按原请求 ID 和参数恢复。 |
 
-按字符分页的 `projection` 包含总长度、投影摘要及 `next_offset`。从第零页取到末页才得到完整 JSON。涉及书信落款、发言归属和相邻条件时，优先检查支持完整自然容器的回读，核对返回的范围。引用以 `packet_ref` 和包内编号共同定位。源码回读复验 Chunk、Clean、来源定位以及当前和有效 Raw 字节。复用记录可显示两个不同的 Raw 版本。语义支持留给逐项原文评审。
+按字符分页的 `projection` 包含总长度、投影摘要及 `next_offset`。从第零页取到末页才得到完整 JSON。服务写出工具正文后才登记该次交付，记录 `delivery_ref`、调用 ID、页区间和摘要。触发短句必须位于该次交付的可核验正文中，且至少一条触发证据追溯到父轮。后台收条、未取页和导航预览无法作为交付依据。源码回读复验 Chunk、Clean、来源定位以及当前和有效 Raw 字节。
 
-每研究最多五次查询、32 份不同阅读收条、96 次已提交操作。首查及补查的服务端时限为 540 秒，建议把宿主工具时限配置为 600 秒。取消或断线在校验、worker 等待和提交边界生效。长文件解析完成后才到达下一检查点。提交后断线由原请求 ID 恢复。查询使用现有 GPU 锁，操作竞争会报告忙。每进程可复用当前语料的来源 Reader。Dense 和重排分进程依次加载并退出。新版词法 worker 逐路关闭 Reader。从 `queries/<attempt>/run.json` 可核对分段耗时、复用状态及进程退出。
+稳定编号在同一 study 内按来源观测、经核验的正文范围、条件和语境分配，候选入口和包内位置可以变化。交付时用 `citation_bindings` 返回包内编号到 `stable_id`、`read_ref` 和来源查询的映射。旧回答保留原 `packet_ref`，所以同一稳定编号可按当时的 Packet 回查当时的收条和投影。语义支持留给逐项原文评审。
+
+每研究默认五次查询、32 份不同阅读收条和 96 次已提交操作。配额可逐项设定，`operations: null` 表示操作无上限。首查、补查各计一次查询，开题、补查、显式读源和组包各计一次操作。自动选读在前六个候选中复用已有收条，阅读余额用尽时停止新增阅读。回读、查看状态和额度追加免扣。额度、研究工件和操作回执原子提交，相同请求 ID 重放原提交内容并独立登记本次正文交付。
+
+超过五组查询或 32 份收条后，默认组包使用上一包已入列片段及自该包以来最近 32 份新增 Chunk 收条。显式选段可从全历史调入。组包策略记录此次使用的范围，候选和收条仍可按地址回查。
+
+首查及补查的服务端时限为 540 秒，建议宿主工具时限为 600 秒。取消或断线在校验、worker 等待和提交边界生效。查询使用 GPU 锁，操作竞争会报告忙。每进程复用当前语料的来源 Reader。Dense 和重排分进程依次运行，词法 worker 逐路关闭 Reader。`queries/<attempt>/run.json` 记录分段耗时和资源占用。
+
+宿主对相关追问保留原 study。将 `study` 和当时的 `packet_ref` 留在回答的查证信息，便于重连后恢复。Agent 在已有配额内自主拆题、改写、查证和停止。只有用户明确授权时才传自定义额度或追加额度。
 
 ## 启用和实机验证
 

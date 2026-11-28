@@ -17,7 +17,7 @@
 | `generation/personal-chat-v1/` | 独立个人聊天软件的默认数据根。中央 `sessions.sqlite` 保存长期会话、草稿及不可变结果与反馈的引用。`live-settings.json` 保存官方地址与 Windows 当前账号加密的凭据。`batches/<id>/` 独立保存许可、批次关闭记录、预算、请求账本与执行检查点。 |
 | `generation/g7-70q-baseline-20261117/` | G7 题库、逐题结果、独立判断、排序、原始请求账目和 UNKNOWN 轨迹。临时候选投影、打分输入和分词缓存按清理记录精简。 |
 | `generation/mcp-offline-v1/<audit-name>/` | 冻结试点的 SQLite 和宿主验收记录。已交付原文与 Packet 可通过专项归档按原绑定查询。 |
-| `generation/mcp-live-v1/<audit-name>/` | 实时研究的独立审计根。SQLite 按原绑定保存已提交的查询、收条和 Packet。可继续活动 Release 的研究。已归档绑定的历史交付可从专项归档查询。 |
+| `generation/mcp-live-v1/<audit-name>/` | 实时研究的独立审计根。SQLite 按原地址保存查询、收条、Packet、配额台账、稳定引文及正文交付。可续写的研究和归档只读条件见[实时合同](../docs/phases/mcp-live-v1.md)。 |
 
 在用 Dense/Sparse 与 BM25F 的清单绑定同一输入包，输入包再绑定 Chunk、Clean 和 Raw。绝对路径和摘要共同参与验证。模型、解释器及安装来源记录在 `.local/`，入口见[工作台运行前提](../docs/rag-workbench.md#运行前提)。
 

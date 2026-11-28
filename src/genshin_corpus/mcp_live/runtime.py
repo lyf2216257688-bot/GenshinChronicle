@@ -45,6 +45,18 @@ class CancellableWorker(JsonWorker):
 
 
 CATALOG = "config/mcp-live-v1.json"
+_V1_IMPLEMENTATIONS = {
+    "ed57e77a5736b82af11f6da69860446a9dec9f29974847aa5a2ccadb08caebd2": (
+        "74c611192c2f57574a6693226ba4e6936239a764d6471b07cbad38210f9c0012",
+        "7df3d2f058328eaf63c9746a33a5561b548cbc8e2aeebb8dfe1f4013bec2fd12",
+        "23bcab60a1f99fab4a6aab770851b966f543255f74af68ea9385cc38019b7ddd",
+    ),
+    "58132e583a4d5baa913ee8efdef765cfc68261e68c1e03d7057e86755c12379f": (
+        "da9766fd819e5b9e3cd101b21d4e35763ddc13a0bcbfd447f47870912ad93061",
+        "ce01de6877334a13e5c56552398df9481bd1873984d971d1241394f080162436",
+        "e78abf6d601d7bf9b471b24dff40f9de2f520ea46c2345b3b31f75832465f9d9",
+    ),
+}
 
 
 def production_release(repo):
@@ -72,7 +84,10 @@ class Releases:
 
     def resolve(self, key, binding):
         release = self.selected(key)
-        require(release.binding == binding, "Study is archived or bound to a different implementation")
+        require(release.binding == binding or binding in release.compatible,
+                "Study is archived or bound to a different implementation")
+        if release.binding != binding:
+            release.settings
         return release
 
     def catalog(self):
@@ -109,7 +124,19 @@ class Release:
         code = {**upstream, **{path.relative_to(package.parent).as_posix(): self.files.bind(path)
                                      for path in [*package.glob("*.py"), *(package.parent / p for p in deps)]}}
         self.code = code
-        self.binding = digest([catalog["version"], key, spec, catalog["retrieval"], catalog["reranking"], code])
+        identity = [catalog["version"], key, spec, catalog["retrieval"], catalog["reranking"]]
+        self.binding = digest([*identity, code])
+        # Reconstruct the two reviewed V1 bindings. Any unreviewed dependency,
+        # selector or corpus change prevents continuation under those identities.
+        self.compatible = set()
+        v1 = {name: value for name, value in code.items()
+              if name not in {"mcp_live/store.py", "mcp_live/evidence.py"}}
+        v1.update({"query_v2.py": "e187da0e9b5a4084af292d700b5978762f1125237e99cff0d2b27580e054fae7",
+                   "generation/clean_evidence.py": "c25119c758115f2560d1e9c115a2f18f002ac6d0b09391a7cc1f379bcdf0d331"})
+        names = ("mcp_live/study.py", "mcp_live/runtime.py", "mcp_live/protocol.py")
+        for expected, overrides in _V1_IMPLEMENTATIONS.items():
+            if digest([*identity, {**v1, **dict(zip(names, overrides, strict=True))}]) == expected:
+                self.compatible.add(expected)
 
     def _pin(self, ref):
         path = inside(self.repo, ref["path"])

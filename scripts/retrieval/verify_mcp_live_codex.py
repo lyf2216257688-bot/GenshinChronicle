@@ -104,7 +104,12 @@ def main():
     root = repo / "data/generation/mcp-live-v1" / args.audit_name
     root.mkdir(parents=True, exist_ok=bool(args.old_study))
     study = {"study": "codex-release-study"}
-    open_args = {**study, "request_id": "open", "question": "《幽潭心》中住在清泉镇的纯水精灵叫什么？她和迪奥娜的调酒祝福有何关系？"}
+    open_args = {**study, "request_id": "open",
+                 "question": "《幽潭心》中住在清泉镇的纯水精灵叫什么？她和迪奥娜的调酒祝福有何关系？",
+                 "budget": {"queries": 100, "reads": 600, "operations": None},
+                 "authorization": "检索100次、阅读600次、操作无上限",
+                 "initial_query": {"search_text": "幽潭心 清泉镇 纯水精灵 迪奥娜 调酒祝福",
+                                   "reason": "先检索作品、地点及角色称谓"}}
     flat_seconds = None
     if args.seed_flat:
         with client(repo, root, "20260824") as (call, _, _):
@@ -122,11 +127,14 @@ def main():
         previous = call("get_study", old) if old else None
         start = time.perf_counter()
         first = call("open_study", open_args)
+        require(first["budget"]["queries"]["limit"] == 100 and first["budget"]["operations"]["limit"] is None,
+                "Customized budget not received")
         seconds = time.perf_counter() - start
         packet = {**study, "packet_ref": first["packet_ref"]}
         body, packet_pages = collect(first, lambda offset: call("get_packet", {**packet, "offset": offset}))
         require(bool(body), "No live evidence")
-        checked = call("check_answer", {**packet, "answer": "[E01]"})
+        stable = first["citation_bindings"]["E01"]["stable_id"]
+        checked = call("check_answer", {**packet, "answer": f"[{stable}]"})
         require(checked["status"] == "PASS", "Citation did not bind")
         call("check_answer", {**packet, "answer": "[E999]"}, expect_error=True)
         browsed = call("browse_candidates", {**study, "query": "original"})
@@ -142,8 +150,14 @@ def main():
         require(call("get_scope", {})["new_studies"]["release"] == reconnect_release, "Reconnect release differs")
         require(call("get_study", study)["release"] == active, "Study was rebound after reconnect")
         recovered = call("request_status", {**study, "request_id": "open"})
-        require(recovered == {"status": "committed", "result": first}
-                and call("open_study", open_args) == first, "Committed readback after reconnect changed")
+        committed = {k: v for k, v in first.items() if k != "delivery_ref"}
+        require(recovered["status"] == "committed" and recovered["result"] == committed
+                and recovered["delivery_ref"] != first["delivery_ref"], "Committed readback after reconnect changed")
+        replay = call("open_study", open_args)
+        require({k: v for k, v in replay.items() if k != "delivery_ref"} == committed, "Open replay changed")
+        grant = call("grant_study_budget", {**study, "request_id": "grant", "authorization": "再给一轮默认配额"})
+        require(grant["budget"]["queries"]["limit"] == 105 and grant["budget"]["reads"]["limit"] == 632,
+                "Grant applied to the wrong study or balance")
         packet_view = call("get_packet", packet)
         require(packet_view["projection"] == first["projection"], "Historical Packet changed")
         reread = call("read_source", {**study, "request_id": "reread-parent", "handle": handle, "scope": "parent"})

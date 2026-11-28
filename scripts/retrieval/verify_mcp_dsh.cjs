@@ -187,7 +187,9 @@ async function benchmarkLive(connected, release, { question, gap, search_text },
 
 async function verifyLive(connected, release) {
   const study = { study: "dsh-live" };
-  const start = { ...study, request_id: "open", question: "伊涅芙在成为现在的伊涅芙之前，源自哪条古龙，她分出的意志曾用什么称号？" };
+  const start = { ...study, request_id: "open", question: "伊涅芙在成为现在的伊涅芙之前，源自哪条古龙，她分出的意志曾用什么称号？",
+    budget: { queries: 100, reads: 600, operations: null }, authorization: "检索100次、阅读600次、操作无上限",
+    initial_query: { search_text: "伊涅芙 古龙 意志 称号 人物故事", reason: "先查人物故事和来历" } };
   const interrupted = { ...study, request_id: "cancel", parent_query: "original", gap: "检查另一个原文出处",
     search_text: "伊涅芙 角色语音 纳塔 最初的记忆" };
   let final;
@@ -195,10 +197,20 @@ async function verifyLive(connected, release) {
     assert.equal((await call("get_scope", {})).new_studies.release, release);
     const tick = performance.now();
     const first = await call("open_study", start);
+    assert.equal(first.budget.queries.limit, 100);
+    assert.equal(first.budget.operations.limit, null);
     const openSeconds = (performance.now() - tick) / 1000;
     const pageArgs = { ...study, packet_ref: first.packet_ref };
     const initial = await collect(first, offset => call("get_packet", { ...pageArgs, offset }));
     assert(initial.body.length > 0);
+    const entry = initial.body.find(e => e.content.source_text_and_structure?.parts?.some(part => part.text));
+    assert(entry, "No source quotation in first Packet");
+    const binding = first.citation_bindings[entry.citation_id];
+    const quote = [...entry.content.source_text_and_structure.parts.find(part => part.text).text].slice(0, 12).join("");
+    const exposed = await call("get_packet", { ...pageArgs, citation: binding.stable_id });
+    const grant = await call("grant_study_budget", { ...study, request_id: "grant", authorization: "再给一轮默认配额" });
+    assert.equal(grant.budget.queries.limit, 105);
+    assert.equal(grant.budget.reads.limit, 632);
     const candidates = await call("browse_candidates", { ...study, query: "original" });
     const candidate = candidates.rows[0];
     assert(candidate);
@@ -207,6 +219,7 @@ async function verifyLive(connected, release) {
       gap: "补齐明晨之镜与悖谬的关系，优先查伊涅芙来历语音和人物故事",
       search_text: "伊涅芙 想要了解伊涅芙 其五 明晨之镜 一个念头 人物故事 悖谬",
       evidence_handles: [candidate.handle],
+      trigger_read_refs: [{ read_ref: binding.read_ref, delivery_ref: exposed.delivery_ref, quote }],
     });
     const followSeconds = (performance.now() - followTime) / 1000;
     assert.deepEqual(follow.query_ids, ["original", "origin"]);
@@ -218,7 +231,8 @@ async function verifyLive(connected, release) {
     const packet = { ...study, packet_ref: final.packet_ref };
     const output = await collect(final, offset => call("get_packet", { ...packet, offset }));
     assert(output.body.length > 0);
-    const bound = await call("check_answer", { ...packet, answer: "[E01]" });
+    const stable = final.citation_bindings.E01.stable_id;
+    const bound = await call("check_answer", { ...packet, answer: `[${stable}]` });
     assert.equal(bound.status, "PASS");
     await assert.rejects(call("check_answer", { ...pageArgs, answer: "[E01]" }), /Foreign or superseded Packet/);
     await assert.rejects(call("check_answer", { ...packet, answer: "[E999]" }));
@@ -235,11 +249,15 @@ async function verifyLive(connected, release) {
       first_packet_pages: initial.pages, final_packet_pages: output.pages,
       first_packet_chars: first.projection.total_chars, final_packet_chars: final.projection.total_chars,
       parent_pages: expanded.pages, parent_chars: source.projection.total_chars, parent_receipt: source.receipt_id,
-      valid_citation: bound.sources.E01, stale_and_unknown_citations_rejected: true };
+      valid_citation: bound.sources[stable], trigger: follow.trigger_read_refs[0], grant: grant.grant,
+      stale_and_unknown_citations_rejected: true };
   });
   await connected(async call => {
     const committed = await call("request_status", { ...study, request_id: "assemble" });
-    assert.deepEqual(committed, { status: "committed", result: final });
+    const { delivery_ref, ...saved } = final;
+    assert.equal(committed.status, "committed");
+    assert.deepEqual(committed.result, saved);
+    assert.notEqual(committed.delivery_ref, delivery_ref);
     const stopped = await call("request_status", { ...study, request_id: interrupted.request_id });
     assert.equal(stopped.status, "no_committed_result");
     assert.deepEqual((await call("get_study", study)).queries.map(item => item.query.query_id), ["original", "origin"]);
