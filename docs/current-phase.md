@@ -2,15 +2,17 @@
 
 本页是当前阶段、运行选择、采用状态、授权和下一步的唯一状态入口。阶段合同定义接口和约束，研究与审计文档记录具体日期的验证与结论。独立交接档案保留长期决策和历史材料。
 
-## 当前工作与下一步
+## 当前状态与恢复条件
 
-实时 MCP 已实现逐研究配额与追加、同一研究续做、自主改写首查、以已交付原文触发补查和研究内稳定引文。对 `20261124` 的两种已核验旧绑定保留原地址续做。隔离 DSH、Codex 工具桥接、大盗雷德米勒真实语料端到端场景及 100 次检索、600 份收条的夹具验收通过。真实模型的自主工具选择留在问答验收，候选发布演练沿本版问答与性能验收顺序安排。[实时合同](phases/mcp-live-v1.md) · [专项工程验收](research/mcp-live-study-acceptance-20261128.md)
+2026-11-29 收尾，暂停通用剧情问答的开发和候选发布演练。保留版本化语料、原文回查及 MCP 的实现和合同。真实 DSH 试用已记录本地检索耗时、补查正文入包和出答理解的限制。未来若恢复投入，先以实际原文查证任务复核正确性和人工核验耗时。Git 可恢复代码、配置、文档和夹具。恢复当时的语料与运行结果需要独立留存的本地数据，目录和绑定见数据登记。[试用审计](research/mcp-dsh-usage-audit-20261129.md) · [数据登记](../data/README.md)
+
+实时 MCP 已实现逐研究配额与追加、同一研究续做、自主改写首查、以已交付原文触发补查和研究内稳定引文。对 `20261124` 的两种已核验旧绑定保留原地址续做。隔离 DSH、Codex 工具桥接、大盗雷德米勒真实语料端到端场景及 100 次检索、600 份收条的夹具验收通过。问答质量与性能的产品验收未完成。[实时合同](phases/mcp-live-v1.md) · [专项工程验收](research/mcp-live-study-acceptance-20261128.md)
 
 GC 正式采用 `p01eb_full_20261124` 的版本化全建臂。个人聊天、Clean 工作台和实时 MCP 共享活动 Release，默认 S0、`f1_max`、`bge_structural` 和 `gc-g5-official-4`。显式 S2 由同一 Release 提供。Codex 与 DSH 使用新版实时入口。旧版派生语料、重复增量臂及旧 MCP 绑定已退役，已有回答、原文收条、Packet、账本和 Raw 按原身份留存。[活动发布目录](../config/mcp-live-v1.json) · [专项验收与清理](research/storage-adoption-20261126.md) · [实时合同](phases/mcp-live-v1.md)
 
 新版 Raw 覆盖 96 个栏目、17,329 条详情。相对上版新增 898、修改 4,390、移除 6、未变化 12,041、未决 0。全建臂复用整版 Quick 已验收的物理载荷。当前和有效 Raw 可以指向不同观测，历史 Raw 全部保留。下一次语料更新以当前 Release 为增量基线，旧派生物仅在被新 Release 传递引用时继续保留。当前没有获准的付费模型派发或正式 Raw 采集。[新版差分](research/incremental-raw-and-indexes-20261125.md) · [增量合同](phases/versioned-corpus-incremental.md)
 
-GC 新功能以 MCP 为唯一对外入口，Windows 本地聊天进入维护模式，作为备用和质量对照。综合改进先固定 `20261124`。引用、原文选读和证据保留的局部回归及封存回放已完成。用户手动提交的六题均已从 DSH 会话和 MCP 审计回读，实际路由为 `metro / deepseek-v4.1-flash-1017`。六份最终答案的引用编号均可绑定。H01 正确引用研发指标并限定实测结论的检索范围。H02 已读到完整书信，仍将署名解释为可能属于收信人。Q068 引用了「明晨之镜」自述席次与分离关系的剧情，并保留原先的角色故事；预设的身份语音未读到。固定路径 H01 试跑的候选、包正文和引用来源一致，耗时未达到通过线。自动批次按停止条件关闭，2 次占额中 1 次获得有效回执、1 次为 UNKNOWN，无可评分答案。候选发布演练排在本版问答和性能验收之后。[离线回放](../data/generation/mcp-live-v1/comprehensive-20261128/evidence-replay.json) · [DSH 手动六题回读](../data/generation/mcp-live-v1/comprehensive-20261128/dsh-manual-session-readback.json) · [固定路径试跑](../data/generation/mcp-live-v1/comprehensive-20261128/fixed-path-pilot.json) · [自动批次占额](../data/generation/mcp-live-v1/comprehensive-dsh-pair-20261128/complete.json)
+MCP 是本轮对外入口，Windows 本地聊天作为备用和质量对照。`20261124` 上的引用、原文选读和证据保留已完成局部回归及封存回放。2026-11-28 的 DSH 手动六题均有可绑定引用，H02 仍误读书信署名，Q068 查到替代剧情证据但漏掉预设语音。固定路径 H01 的候选、包正文和引用来源一致，耗时未达通过线。自动批次按停止条件关闭，2 次占额中 1 次获得有效回执、1 次为 UNKNOWN，无可评分答案。[离线回放](../data/generation/mcp-live-v1/comprehensive-20261128/evidence-replay.json) · [DSH 手动六题回读](../data/generation/mcp-live-v1/comprehensive-20261128/dsh-manual-session-readback.json) · [固定路径试跑](../data/generation/mcp-live-v1/comprehensive-20261128/fixed-path-pilot.json) · [自动批次占额](../data/generation/mcp-live-v1/comprehensive-dsh-pair-20261128/complete.json)
 
 本轮 Extended 已取消，保留 Q001–Q003 结果、Q004 中断记录及 G7 的题库、回答和审计。P3 的三题离线对照按原研究绑定留档。2026-11-28 使用 `20261124` 对四道预注册题做真实配对，八侧首次运行交付六份答案。H03、H04 两侧首查同序且均交付，H01、H02 的 MCP 首查被宿主工具审批拦截，补跑待确认。两组有效配对中，证据锚点覆盖相同，MCP 侧的关键结论均有引用支持。[Quick 收尾](research/incremental-recovery-20261126.md#恢复版-quick-收尾) · [四题真实配对](research/mcp-agentic-rag-live-pair-20261128.md)
 

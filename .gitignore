@@ -69,6 +69,7 @@ Thumbs.db
 !/scripts/retrieval/run-incremental-corpus.ps1
 !/scripts/retrieval/update_corpus.py
 !/scripts/retrieval/snapshot_full_run.py
+!/scripts/retrieval/snapshot_recovery.py
 !/scripts/retrieval/snapshot_acceptance.py
 !/scripts/retrieval/verify_snapshot_observations.py
 !/scripts/retrieval/verify_mcp_offline.py
